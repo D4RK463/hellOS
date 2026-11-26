@@ -2,12 +2,35 @@
 
 A Java library for the HEOS CLI protocol of Denon and Marantz devices.
 
-> Status: early development. Discovery, connecting and read-only queries (players, groups,
-> volume, play state, now playing), volume changes (`setVolume`, `volumeUp`, `volumeDown`) and
-> volume change events have been tested against a HEOS AVR; other commands that change state are
-> not yet tested against real devices. Android 14 (API 34) and newer is supported since 0.1.1: the
-> build checks the library against the Android API, but it has not yet been run in an app on a real
-> Android device.
+> Status: early development, but in real use. The library powers the
+> [hellOS app](https://github.com/D4RK463/hellOS_app), an Android app for HEOS devices, and has
+> been tested with it on an Android phone against a Denon HEOS AVR. See
+> [Tested against real devices](#tested-against-real-devices) for what is covered and what is not.
+
+## Tested against real devices
+
+Tested on the JVM and on Android 14+ (in the [hellOS app](https://github.com/D4RK463/hellOS_app))
+against a Denon HEOS AVR:
+
+- Discovery and connecting to an IP address
+- Players and groups (read), now playing, play state, play mode
+- Volume (`setVolume`, `volumeUp`, `volumeDown`), mute, inputs (`playInput`)
+- Playback control: play, pause, previous, next, shuffle and repeat
+- Queue: read, play an item, remove items, clear
+- Browsing DLNA/UPnP media servers (`browse`, `browseAll`) and playing or queueing titles and whole
+  folders (`addContainerToQueue`)
+- Internet radio streams with `playUrl`: MP3 and AAC over HTTP and HTTPS
+- Change events (volume, play state, now playing, queue)
+
+Not yet tested against real devices: creating and changing groups (`setGroup`, `ungroup`, group
+volume) with more than one HEOS device, and everything that needs a HEOS account (sign-in,
+favorites, playlists, streaming services, search).
+
+Known device limitations (not library bugs):
+
+- `playUrl` (`browse/play_stream`) does **not** play HLS streams (`.m3u8`) on the HEOS AVR. Use a
+  direct MP3 or AAC stream URL instead.
+- The HEOS firmware does not accept stream URLs longer than about 255 characters.
 
 ## Requirements
 
@@ -87,7 +110,9 @@ not as "exactly one change happened".
 ## Android
 
 The library runs on Android 14 (API 34) and newer. It only uses JDK APIs that exist on Android
-API 34; the build checks this (see [Build](#build)).
+API 34; the build checks this (see [Build](#build)). The
+[hellOS app](https://github.com/D4RK463/hellOS_app) is a complete example that uses the library on
+real devices: discovery, connection, events, playback, queue, browsing and internet radio.
 
 **Dependencies.** If the app uses the plain jar from the GitHub release instead of a Maven
 dependency, Jackson has to be added as well, since the jar does not contain it:
@@ -127,6 +152,15 @@ with `HeosClient.Builder.threadFactory(…)` (for `HeosSystem` via
 `configureClient(c -> c.threadFactory(…))`) and `HeosDiscovery.Builder.threadFactory(…)`.
 Listeners are called on the library's callback thread, not on the main thread: post UI updates to
 the main thread. Do not use the blocking API on the main thread.
+
+**R8 / ProGuard.** The library parses the protocol with Jackson's tree model, but Jackson creates
+some of its internals reflectively. For a shrunk release build, keep both libraries:
+
+```proguard
+-keep class org.hellos.** { *; }
+-keep class tools.jackson.** { *; }
+-dontwarn tools.jackson.**
+```
 
 **Logging** goes through `java.util.logging` and ends up in Logcat. Debug output (level `FINE`) is
 not shown by default.
